@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>敲門</title>
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;place-items:center;background:#bcc8b6;color:#2f3a33;font:16px/1.5 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+form{width:min(300px,86vw);padding:26px 24px 24px;background:#fbfaf5;border-radius:18px;box-shadow:0 14px 34px #3b4a3f33}
+label{display:block;font-size:18px;font-weight:600;margin-bottom:14px}
+input{width:100%;height:46px;padding:0 14px;border:1.5px solid #c9d0c3;border-radius:12px;background:#fff;color:inherit;font:inherit;outline:0}
+input:focus{border-color:#5f7f6a}
+button{width:100%;height:46px;margin-top:12px;border:0;border-radius:12px;background:#4f6f5b;color:#fff;font:inherit;font-weight:600}
+button:disabled{opacity:.55}p{min-height:24px;margin:12px 0 0;font-size:14px;color:#5b675f}
+.no form{animation:no .32s}@keyframes no{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@media (prefers-reduced-motion:reduce){.no form{animation:none}}
+</style></head>
+<body><form><label for="k">有人在家嗎</label><input id="k" type="text" placeholder="密碼" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button>開門</button><p role="status"></p></form>
+<script>
+{ const SALT = 'g/hTCRG1ZtMl+c1xdB1Dug==', ROUNDS = 600000, f = document.querySelector('form'), k = f.querySelector('input'), b = f.querySelector('button'), p = f.querySelector('p');
+  const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), to = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+  const get = () => { try { return localStorage.getItem('door'); } catch { return null; } }, keep = v => { try { v ? localStorage.setItem('door', v) : localStorage.removeItem('door'); } catch {} };
+  let bin; const box = () => bin ||= fetch('home.bin', { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error('net'); return r.arrayBuffer(); }).catch(e => { bin = null; throw Error('net'); });
+  const derive = async s => crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un(SALT), iterations: ROUNDS }, await crypto.subtle.importKey('raw', new TextEncoder().encode(s), 'PBKDF2', false, ['deriveBits']), 256);
+  const open = async raw => { const d = await box(), key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12))); keep(to(raw)); document.open(); document.write(html); document.close(); };
+  const go = async make => { b.disabled = true; p.textContent = '開門中'; document.body.classList.remove('no'); try { await open(await make()); } catch (e) { b.disabled = false; if (e.message === 'net') { p.textContent = '網路不太通，再按一次'; return; } keep(null); p.textContent = k.value ? '不對，再試一次' : ''; void f.offsetWidth; if (k.value) document.body.classList.add('no'); } };
+  f.onsubmit = e => { e.preventDefault(); const s = k.value.toLowerCase().replace(/\s/g, ''); if (s) go(() => derive(s)); }; const old = get(); if (old) go(async () => un(old)); }
+</script></body></html>
